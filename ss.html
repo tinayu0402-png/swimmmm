@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>救生員證照題庫 - 全科目完整版</title>
+    <style>
+        :root { --primary: #2563eb; --success: #16a34a; --danger: #dc2626; --warning: #ca8a04; --bg: #f8fafc; --card: #ffffff; }
+        body { font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; background-color: var(--bg); margin: 0; padding: 20px; color: #1e293b; }
+        .container { max-width: 900px; margin: 0 auto; }
+        
+        /* 選單樣式 */
+        .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-bottom: 20px; }
+        .menu-btn { padding: 10px; border: none; border-radius: 8px; background: #e2e8f0; cursor: pointer; font-size: 0.85rem; font-weight: bold; transition: 0.3s; }
+        .menu-btn.active { background: var(--primary); color: white; }
+        
+        /* 功能列 */
+        nav { display: flex; gap: 10px; margin-bottom: 20px; position: sticky; top: 0; background: var(--bg); padding: 10px 0; z-index: 100; }
+        nav button { flex: 1; padding: 12px; border: none; border-radius: 8px; cursor: pointer; background: #cbd5e1; font-weight: bold; }
+        nav button.active { background: #475569; color: white; }
+
+        .card { background: var(--card); border-radius: 15px; padding: 25px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .stats { display: flex; justify-content: space-between; font-size: 0.9em; color: #64748b; margin-bottom: 15px; }
+        .q-meta { font-size: 0.85em; color: var(--primary); font-weight: bold; margin-bottom: 5px; }
+        .options { display: grid; gap: 10px; margin: 20px 0; }
+        .option-btn { padding: 15px; border: 2px solid #e2e8f0; border-radius: 10px; text-align: left; background: white; cursor: pointer; font-size: 1rem; transition: 0.2s; }
+        .option-btn.correct { background: #dcfce7 !important; border-color: var(--success) !important; color: #166534; font-weight: bold; }
+        .option-btn.wrong { background: #fee2e2 !important; border-color: var(--danger) !important; color: #991b1b; }
+        
+        .controls { display: flex; gap: 10px; }
+        .btn { flex: 1; padding: 15px; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; color: white; }
+        .btn-uncertain { background: var(--warning); }
+        .btn-next { background: var(--primary); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1 style="text-align:center; color: var(--primary);">救生員學科模擬系統</h1>
+    
+    <div class="menu-grid" id="subject-menu">
+        </div>
+
+    <nav>
+        <button id="nav-quiz" class="active" onclick="showPage('quiz')">題目練習</button>
+        <button id="nav-errors" onclick="showPage('errors')">錯題本 (<span id="err-count">0</span>)</button>
+    </nav>
+
+    <div id="page-quiz">
+        <div class="card">
+            <div class="stats">
+                <span id="progress">進度: 0/0</span>
+                <span id="score">正確率: 0%</span>
+            </div>
+            <div id="q-content">
+                <div class="q-meta" id="q-category">分類</div>
+                <h2 id="q-text" style="line-height: 1.5;">請選擇上方主題開始練習</h2>
+                <div id="options-box" class="options"></div>
+                <div class="controls">
+                    <button class="btn btn-uncertain" onclick="markUncertain()">不確定</button>
+                    <button class="btn btn-next" id="next-btn" onclick="nextQ()" disabled>下一題</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="page-errors" class="hidden">
+        <div class="card">
+            <h3>錯題統計 (按錯誤次數排序)</h3>
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead><tr><th>次數</th><th>題目</th><th>正確答案</th></tr></thead>
+                    <tbody id="error-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// 完整題庫數據 [cite: 4, 6, 9, 11, 14, 16, 19, 21, 24, 26, 29, 31, 35, 38, 40, 43, 45, 48, 50, 53, 55, 58, 60, 63, 65, 69, 71, 74, 76, 79, 81, 84, 86, 90, 92, 95, 97, 100, 102, 106, 108, 111, 114, 116]
+const allData = {
+    "救生概論": [
+        { type: "TF", q: "救生員證書有效期間為5年，期限屆滿3個月前，經累計24小時以上之複訓合格者，得申請證書效期之展延。", a: 2 },
+        { type: "TF", q: "救生員執行工作時段，如有游泳池經營主管要求，得兼任游泳教學工作。", a: 2 },
+        { type: "TF", q: "救生員執勤時應隨時留意泳客狀況不得擅離，若有急事暫離亦應另覓適當人員代為照管方可離去。", a: 1 },
+        { type: "TF", q: "在從事救援行動時，溺者永遠列為第一優先考慮的事項。", a: 2 },
+        { type: "TF", q: "救援人員必備之條件，包括︰救援技術、救援知識、水域適應、判斷力等能力。", a: 1 },
+        { type: "SC", q: "基本救生的三大順序，其中優先為何？", a: 2, options: ["游過去救", "將現場附近可用的漂浮器材拋給溺者", "利用木板或浮板划過去救", "以上皆可"] },
+        { type: "SC", q: "發現溺者呼救時應", a: 3, options: ["趕快離開現場", "去圍觀", "呼救並迅速尋找漂浮物丟給溺者", "立刻下水救援"] }
+    ],
+    "水域安全": [
+        { type: "TF", q: "海岸因地形影響，容易匯集成一股往外海流出的離岸流，容易發生危險。", a: 1 },
+        { type: "TF", q: "離岸流是指一股往外海拖曳的強勁水流，為海濱溺水事件的主要原因之一。", a: 1 },
+        { type: "TF", q: "海水每加深10公尺，壓力增加3大氣壓。", a: 2 },
+        { type: "SC", q: "陷入離岸流時該如何應對？", a: 3, options: ["使用抬頭游法看方向", "用最快速潛泳游回岸邊", "往兩側游離此離岸流範圍後，再游回岸邊", "以上皆是"] }
+    ],
+    "仰漂/踩水": [
+        { type: "TF", q: "仰漂依身體的姿勢分為三種，垂直漂、大字漂、水平漂。", a: 1 },
+        { type: "TF", q: "踩水可分為剪刀式、腳踏車式、蛙式及攪蛋式踩水。", a: 1 },
+        { type: "SC", q: "踩水時口鼻露出水面即可，腳部若採蛙式動作者稱為", a: 1, options: ["蛙式踩水", "腳踏車式踩水", "剪式踩水", "鐮刀式踩水"] }
+    ],
+    "抽筋/標誌": [
+        { type: "TF", q: "造成抽筋的原因，主要是熱身不夠，水溫過低，過飽或飢餓及疲勞。", a: 1 },
+        { type: "TF", q: "水域標誌紅色三角旗代表：水域關閉，危險！請勿下水。", a: 1 },
+        { type: "SC", q: "水域標誌中，代表可從事活動項目之圖示為？", a: 3, options: ["圓型紅色", "菱形黃色", "方塊藍色", "三角形綠色"] }
+    ],
+    "救生四式/假人": [
+        { type: "TF", q: "抬頭捷泳使用時機為救者入水速度較快到達溺者前面實施救生。", a: 1 },
+        { type: "TF", q: "應檢人拖帶假人時，應保持假人口鼻全程位於水面上。", a: 1 },
+        { type: "SC", q: "救者入水游泳救援時，最快速接近溺者的救援游法是？", a: 2, options: ["側泳", "抬頭捷泳", "抬頭蛙泳", "基本仰泳"] }
+    ],
+    "CPR/AED": [
+        { type: "TF", q: "傷患昏迷、無呼吸、無脈搏時，立即實施CPR，按壓吹氣比率30：2。", a: 1 },
+        { type: "TF", q: "目前被世界公認為最有效的人工呼吸法是吹氣式人工呼吸法。", a: 1 },
+        { type: "TF", q: "AED電極貼片清洗後可重複使用。", a: 2 },
+        { type: "SC", q: "單人或雙人CPR實施心臟胸部按壓頻率要以每分鐘約", a: 3, options: ["60~80次", "80~100次", "100~120次", "120~140次"] }
+    ],
+    "脊椎/哽塞": [
+        { type: "TF", q: "實施頸脊椎固定法一定要保持患者的頭、頸、上半身成一直線。", a: 1 },
+        { type: "TF", q: "復甦姿勢的用途是處理不省人事，而有呼吸及血液循環徵象的患者。", a: 1 },
+        { type: "SC", q: "對孕婦實施的哈姆立克急救法，應採用", a: 2, options: ["腹部推擊法", "胸部推擠法", "背部敲擊法", "倒立法"] }
+    ],
+    "拋繩/船艇": [
+        { type: "TF", q: "拋繩救援時，當溺者抓到繩索後，救者須重心蹲低，將溺者拉回安全區。", a: 1 },
+        { type: "TF", q: "小船翻覆時為避免危險，應即游離小船。", a: 2 },
+        { type: "SC", q: "使用投擲救生繩袋救溺時，落點要超過溺者位置的", a: 1, options: ["後方", "前方", "左方", "右方"] }
+    ]
+};
+
+// 狀態變數
+let currentSubject = "救生概論";
+let currentIdx = 0;
+let userStats = { correct: 0, total: 0 };
+let errors = JSON.parse(localStorage.getItem('lifeguard_all_errors')) || {};
+
+// 初始化選單
+function initMenu() {
+    const menu = document.getElementById('subject-menu');
+    Object.keys(allData).forEach(name => {
+        const btn = document.createElement('button');
+        btn.className = 'menu-btn' + (name === currentSubject ? ' active' : '');
+        btn.innerText = name;
+        btn.onclick = () => switchSubject(name, btn);
+        menu.appendChild(btn);
+    });
+    switchSubject(currentSubject, document.querySelector('.menu-btn.active'));
+}
+
+function switchSubject(name, btn) {
+    document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentSubject = name;
+    currentIdx = 0;
+    renderQ();
+}
+
+function showPage(p) {
+    document.getElementById('page-quiz').classList.toggle('hidden', p !== 'quiz');
+    document.getElementById('page-errors').classList.toggle('hidden', p !== 'errors');
+    document.getElementById('nav-quiz').className = p === 'quiz' ? 'active' : '';
+    document.getElementById('nav-errors').className = p === 'errors' ? 'active' : '';
+    if (p === 'errors') renderErrors();
+    updateErrCount();
+}
+
+function renderQ() {
+    const data = allData[currentSubject];
+    const q = data[currentIdx];
+    const nextBtn = document.getElementById('next-btn');
+    nextBtn.disabled = true;
+
+    document.getElementById('q-category').innerText = currentSubject;
+    document.getElementById('q-text').innerText = (currentIdx + 1) + ". " + q.q;
+    document.getElementById('progress').innerText = `進度: ${currentIdx + 1} / ${data.length}`;
+    
+    const box = document.getElementById('options-box');
+    box.innerHTML = '';
+    const opts = q.type === "TF" ? ["○ 正確 (O)", "╳ 錯誤 (X)"] : q.options;
+    
+    opts.forEach((t, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'option-btn';
+        btn.innerText = t;
+        btn.onclick = () => checkAns(i + 1, btn);
+        box.appendChild(btn);
+    });
+}
+
+function checkAns(user, btn) {
+    const q = allData[currentSubject][currentIdx];
+    const nextBtn = document.getElementById('next-btn');
+    if (!nextBtn.disabled) return;
+
+    const btns = document.querySelectorAll('.option-btn');
+    if (user === q.a) {
+        btn.classList.add('correct');
+        userStats.correct++;
+    } else {
+        btn.classList.add('wrong');
+        btns[q.a - 1].classList.add('correct');
+        errors[q.q] = { 
+            c: (errors[q.q]?.c || 0) + 1, 
+            ans: q.type === "TF" ? (q.a === 1 ? "○ 正確" : "╳ 錯誤") : q.options[q.a - 1] 
+        };
+        save();
+    }
+    userStats.total++;
+    document.getElementById('score').innerText = `正確率: ${Math.round(userStats.correct / userStats.total * 100)}%`;
+    nextBtn.disabled = false;
+}
+
+function nextQ() {
+    const data = allData[currentSubject];
+    currentIdx = (currentIdx + 1) % data.length;
+    renderQ();
+}
+
+function renderErrors() {
+    const tbody = document.getElementById('error-tbody');
+    tbody.innerHTML = '';
+    Object.entries(errors).sort((a, b) => b[1].c - a[1].c).forEach(([txt, d]) => {
+        tbody.innerHTML += `<tr><td><b style="color:red">${d.c}</b></td><td>${txt}</td><td style="color:var(--success)">${d.ans}</td></tr>`;
+    });
+}
+
+function save() { localStorage.setItem('lifeguard_all_errors', JSON.stringify(errors)); updateErrCount(); }
+function updateErrCount() { document.getElementById('err-count').innerText = Object.keys(errors).length; }
+
+initMenu();
+updateErrCount();
+</script>
+</body>
+</html>
